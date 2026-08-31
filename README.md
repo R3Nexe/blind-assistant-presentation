@@ -74,7 +74,28 @@ Open **https://localhost:8080/**. Because the cert is self-signed, click through
 
 ## Backend service
 
-The Face Recognition tab talks to a service defined by `SERVICE_URL` in `prototype-app/index.html` (default `https://192.168.29.140:8000`). Update that constant to point at your recognition backend. Endpoints used:
+The Face Recognition tab talks to a service defined by `SERVICE_URL` in `prototype-app/index.html` (default `https://192.168.29.140:8000`). Update that constant to point at your recognition backend (and to your current LAN IP — check it with `ipconfig getifaddr en0`).
+
+### Running the service (must be HTTPS)
+
+The app page is served over HTTPS, so the browser can only call the backend
+over **HTTPS too** — a plain-HTTP service is blocked (TLS/mixed-content). Start
+the recognition service (from the `face_detection` module) over HTTPS, bound to
+your LAN, reusing this repo's cert:
+
+```bash
+cd path/to/face_detection
+uv run uvicorn service:app --host 0.0.0.0 --port 8000 \
+  --ssl-keyfile  /absolute/path/to/blind-assistant-presentation/certs/key.pem \
+  --ssl-certfile /absolute/path/to/blind-assistant-presentation/certs/cert.pem
+```
+
+Then, **once per device**, open `https://<your-LAN-IP>:8000/health` directly in
+the browser and accept the self-signed-cert warning. This is a *separate origin*
+from the app on `:8080`, so accepting the cert for the app does not cover the
+service — you must accept `:8000` too, or every recognition call silently fails.
+
+### Endpoints
 
 | Method | Path | Purpose |
 |--------|------|---------|
@@ -84,7 +105,7 @@ The Face Recognition tab talks to a service defined by `SERVICE_URL` in `prototy
 | `GET`  | `/people` | list enrolled people |
 | `POST` | `/people/:id/approve` | approve a provisional person |
 
-If the service is unreachable, the recognition tab degrades quietly (the People list shows "service unreachable") and the rest of the app keeps working.
+If the service is unreachable, the recognition tab degrades quietly (the People list shows "service unreachable") and the rest of the app keeps working. If you see "service unreachable" when you expect a match, check, in order: (1) the service is running and listening on `0.0.0.0:8000`; (2) it's serving **HTTPS**, not HTTP; (3) you accepted the self-signed cert for `:8000` on that device; (4) `SERVICE_URL` matches your current LAN IP.
 
 ## Notes
 
